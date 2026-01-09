@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(120deg, #667eea, #764ba2);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+    }
+
+    .card {
+      background: white;
+      width: 360px;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      background: #4f46e5;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    .links {
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .links a {
+      font-size: 13px;
+      color: #4f46e5;
+      text-decoration: none;
+    }
+
+    .error {
+      margin-top: 10px;
+      color: red;
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="card">
+  <h2>Login</h2>
+
+  <input id="email" type="email" placeholder="Email" />
+  <input id="password" type="password" placeholder="Password" />
+
+  <button id="loginBtn" onclick="login()">Login</button>
+
+  <div class="links">
+    <a href="/static/forgot_password.html">Forgot password?</a>
+  </div>
+
+  <div class="error" id="error"></div>
+</div>
+
+<script>
+async function login() {
+  const btn = document.getElementById("loginBtn");
+  const errorBox = document.getElementById("error");
+
+  btn.disabled = true;
+  errorBox.innerText = "";
+
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  try {
+    const res = await fetch("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      errorBox.innerText = data.detail || "Login failed";
+      btn.disabled = false;
+      return;
+    }
+
+    localStorage.setItem("token", data.access_token);
+    const payload = JSON.parse(atob(data.access_token.split(".")[1]));
+
+    if (payload.role === "admin") {
+      window.location.href = "/static/admin.html";
+    } else {
+      window.location.href = "/static/user.html";
+    }
+
+  } catch {
+    errorBox.innerText = "Server error";
+    btn.disabled = false;
+  }
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Employee Records</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(120deg, #667eea, #764ba2);
+  padding: 30px;
+}
+
+h2 { margin-bottom: 10px; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+
+button {
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+}
+
+.logout { background:#333;color:white; }
+.add { background:#4CAF50;color:white; }
+.delete { background:#ff4d4d;color:white; }
+.edit { background:#2196F3;color:white; }
+
+table {
+  width: 100%;
+  background: white;
+  border-collapse: collapse;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+th {
+  background: #6c7ae0;
+  color: white;
+  padding: 10px;
+}
+
+td {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+}
+
+.admin { color:red;font-weight:bold; }
+.user { color:green;font-weight:bold; }
+
+/* MODAL */
+.modal {
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.4);
+  justify-content:center;
+  align-items:center;
+}
+
+.modal-box {
+  background:white;
+  padding:20px;
+  width:300px;
+  border-radius:6px;
+}
+
+.modal-box input, select {
+  width:100%;
+  padding:8px;
+  margin-bottom:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Employee Records</h2>
+
+<div class="top-bar">
+  <button class="logout" onclick="logout()">Logout</button>
+  <button class="add" onclick="openAdd()">+ Add User</button>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Username</th>
+<th>Email</th>
+<th>Role</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+
+<!-- ADD / EDIT MODAL -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3 id="modalTitle"></h3>
+    <input id="uid" hidden>
+    <input id="username" placeholder="Username">
+    <input id="email" placeholder="Email">
+    <input id="password" placeholder="Password (optional)">
+    <select id="role">
+      <option value="user">User</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button class="add" onclick="saveUser()">Save</button>
+    <button onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<script>
+const token = localStorage.getItem("token");
+if(!token) location.href="/static/login.html";
+
+const payload = JSON.parse(atob(token.split(".")[1]));
+const currentAdmin = payload.sub;
+
+function loadUsers(){
+fetch("/admin/users",{headers:{Authorization:"Bearer "+token}})
+.then(res=>res.json())
+.then(users=>{
+  table.innerHTML="";
+  users.forEach(u=>{
+    table.innerHTML+=`
+    <tr>
+      <td>${u.id}</td>
+      <td>${u.username}</td>
+      <td>${u.email}</td>
+      <td>
+        ${u.email===currentAdmin
+          ? `<span class="admin">admin</span>`
+          : `<select onchange="changeRole(${u.id},this.value)">
+              <option ${u.role==="user"?"selected":""}>user</option>
+              <option ${u.role==="admin"?"selected":""}>admin</option>
+            </select>`}
+      </td>
+      <td>
+        <button class="edit" onclick='openEdit(${JSON.stringify(u)})'>Edit</button>
+        ${u.email!==currentAdmin
+          ? `<button class="delete" onclick="del(${u.id})">Delete</button>`
+          : ""}
+      </td>
+    </tr>`;
+  })
+})
+}
+
+function changeRole(id,role){
+fetch(`/admin/users/${id}/role?role=${role}`,{
+method:"PUT",
+headers:{Authorization:"Bearer "+token}
+})
+.then(()=>loadUsers())
+}
+
+function del(id){
+if(!confirm("Delete user?"))return;
+fetch(`/admin/users/${id}`,{
+method:"DELETE",
+headers:{Authorization:"Bearer "+token}
+})
+.then(()=>loadUsers())
+}
+
+function openAdd(){
+modal.style.display="flex";
+modalTitle.innerText="Add User";
+uid.value="";
+username.value="";
+email.value="";
+password.value="";
+role.value="user";
+}
+
+function openEdit(u){
+modal.style.display="flex";
+modalTitle.innerText="Edit User";
+uid.value=u.id;
+username.value=u.username;
+email.value=u.email;
+password.value="";
+role.value=u.role;
+}
+
+function saveUser(){
+const data={
+username:username.value,
+email:email.value,
+password:password.value,
+role:role.value
+};
+
+fetch(uid.value?`/admin/users/${uid.value}`:"/admin/users",{
+method:uid.value?"PUT":"POST",
+headers:{
+"Content-Type":"application/json",
+Authorization:"Bearer "+token
+},
+body:JSON.stringify(data)
+})
+.then(()=>{closeModal();loadUsers();})
+}
+
+function closeModal(){modal.style.display="none";}
+function logout(){localStorage.clear();location.href="/static/login.html";}
+
+loadUsers();
+</script>
+</body>
+</html>
+
